@@ -126,6 +126,13 @@ body.intro{overflow:hidden}body.intro main{visibility:hidden}
     <div class="small" id="msg" role="status"></div>
     <div id="top"></div>
   </section>
+  <section class="panel" id="account" hidden>
+    <h2 id="acth">Save your vote</h2>
+    <div class="small" id="actinfo"></div>
+    <p style="margin:12px 0 0"><button type="button" class="send" id="signin">Sign in with Google</button></p>
+    <p style="margin:10px 0 0;display:flex;gap:16px"><button type="button" class="link" id="signout">Sign out</button><button type="button" class="link" id="forget">Delete my sign-in</button></p>
+    <div class="small" id="actmsg" role="status"></div>
+  </section>
   <div id="mine" hidden><button class="link" id="reset">Reset demo vote</button></div>
   <section class="panel" id="about" hidden>
     <h2>About you</h2>
@@ -153,7 +160,7 @@ body.intro{overflow:hidden}body.intro main{visibility:hidden}
       <select id="sort" aria-label="Sort countries"><option value="t">Most votes</option><option value="y">Most Yes</option><option value="n">Most No</option><option value="a">A to Z</option></select></div>
     <ul id="list"></ul>
   </section>
-  <div class="small">This counts people who visit and answer. It is not a measure of the world. No names are collected. The live site stores your answers, your country if you pick it, and a scrambled network address. Cloudflare may run a check to block bots.</div>
+  <div class="small">This counts people who visit and answer. It is not a measure of the world. No names are collected. The live site stores your answers, your country if you pick it, and a scrambled network address. Cloudflare may run a check to block bots. If you choose to sign in, your Google email is stored too.</div>
 </main>
 <script>
 // To go live, paste your Supabase project URL and anon (publishable) key here.
@@ -193,7 +200,7 @@ const delta=()=>me('y')-me('n');
 let device,liveSeries=Array.from({length:48},()=>({o:0,c:0,h:0,l:0})),first=true;
 try{device=localStorage.getItem('bc-device')}catch(e){}
 if(!device){device='10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));try{localStorage.setItem('bc-device',device)}catch(e){}}
-async function rpc(fn,args){const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});
+async function rpc(fn,args,token){const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SUPABASE_KEY,...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json'},body:JSON.stringify(args)});
  const t=await r.text(),j=t?JSON.parse(t):null;if(!r.ok)throw new Error(j&&j.message||'Could not reach the census. Try again.');return j}
 function series(){if(LIVE)return liveSeries.map(k=>({...k}));const out=[];for(let i=N;i>0&&out.length<48;i-=tf){const g=hours.slice(Math.max(0,i-tf),i);
  out.unshift({o:g[0].o,c:g[g.length-1].c,h:Math.max(...g.map(x=>x.h)),l:Math.min(...g.map(x=>x.l))})}
@@ -224,7 +231,7 @@ function render(){
  $('battle').hidden=!vote;
  $('change').textContent=switching?'Keep my answer':'Changed my mind';
  $('swnote').textContent=switching?'Tap your new answer above.':(LIVE?'You can switch once every 30 days.':'On the live site, once every 30 days.');
- list();battle();extras();draw()}
+ list();battle();extras();if(typeof account==='function'&&acctReady)account();draw()}
 let feedTotal=0;
 const mine=(k,key)=>k[key]+(where===k.c?me(key):0);
 function row(k){const y=mine(k,'y'),n=mine(k,'n'),u=mine(k,'u'),t=y+n+u||1,pc=v=>Math.round(v/t*100);
@@ -259,6 +266,7 @@ document.querySelectorAll('[data-v]').forEach(b=>b.onclick=async()=>{const v=b.d
  if(LIVE){voting=true;try{await rpc('cast_vote',{p_device:device,p_choice:v,p_country:where||null,p_token:await takePass()})}catch(e){$('feed').textContent=e.message;return}finally{voting=false;if(botId!==null)turnstile.reset(botId)}}
  if(vote&&vote!==v){if(!LIVE&&vote==='y'&&v==='n')SW[0]++;if(!LIVE&&vote==='n'&&v==='y')SW[1]++;posted=null;$('msg').textContent=''}
  if(vote&&vote!==v)delete about.r;
+ if(vote&&vote!==v){try{localStorage.removeItem('bc-line')}catch(e){}}
  switching=false;vote=v;burst(b,v);try{localStorage.setItem(KEY,v)}catch(e){}
  if(LIVE&&about.a){try{await rpc('set_about',{p_device:device,p_raised:null,p_age:about.a})}catch(e){$('feed').textContent=e.message}}
  render();showCase();if(LIVE)poll()});
@@ -296,7 +304,7 @@ $('map').onclick=e=>{const b=$('map').getBoundingClientRect(),mx=e.clientX-b.lef
  chosen=C.map(k=>[k.c,Math.hypot(PX(POS[k.c][1],b.width)-mx,PY(POS[k.c][0],b.height)-my)]).sort((a,z)=>a[1]-z[1])[0][0]};
 (function frame(t){drawMap(t);setTimeout(()=>requestAnimationFrame(frame),rings.length?33:250)})(performance.now());
 // Daily close, how people got here, and age
-let about={},STATS={day:[0,0],raised:{y:[610,240],n:[190,420]},ages:{'18-24':[520,540],'25-34':[810,700],'35-49':[600,430],'50+':[390,210]}};
+let acctReady=false,about={},STATS={day:[0,0],raised:{y:[610,240],n:[190,420]},ages:{'18-24':[520,540],'25-34':[810,700],'35-49':[600,430],'50+':[390,210]}};
 if(LIVE)STATS={day:[0,0],raised:{},ages:{}};
 try{about=JSON.parse(localStorage.getItem(KEY+'-about'))||{}}catch(e){}
 function extras(){
@@ -327,7 +335,7 @@ function choice(label,cls,fn){const b=el('button',label,cls);b.type='button';b.o
 function openSite(){const o=$('intro');document.body.classList.remove('intro');
  document.querySelectorAll('main>*').forEach(e=>{e.style.animationName='none';void e.offsetWidth;e.style.animationName=''});
  scrollTo(0,0);shown=null;intro();if(still){o.hidden=true;return}o.classList.add('out');setTimeout(()=>{o.hidden=true;o.classList.remove('out')},600)}
-function askAge(){step(1,'How old are you?',...[['u18','Under 18'],['18-24','18–24'],['25-34','25–34'],['35-49','35–49'],['50+','50+']].map(([v,l])=>choice(l,'pickb',()=>{document.querySelector('.opts [data-a="'+v+'"]').click();v==='u18'?openSite():askCountry()})))}
+function askAge(){step(1,'How old are you?',...[['u18','Under 18'],['18-24','18–24'],['25-34','25–34'],['35-49','35–49'],['50+','50+']].map(([v,l])=>choice(l,'pickb',()=>{document.querySelector('.opts [data-a="'+v+'"]').click();v==='u18'?openSite():askCountry()})),...(LIVE?[choice('Already saved a vote? Sign in','link',()=>signIn('link'))]:[]))}
 function askCountry(){const s=$('where').cloneNode(true);s.removeAttribute('id');s.setAttribute('aria-label','Your country');s.options[0].text='Choose your country';s.value=where;
  const go=v=>{$('where').value=v;$('where').onchange({target:$('where')});askBelief()};s.onchange=()=>{if(s.value)go(s.value)};
  const next=where?[choice('Continue','send',()=>go(s.value))]:[];
@@ -371,7 +379,7 @@ async function showCase(){$('thecase').hidden=!vote;if(!vote)return;
 let held=0;['pointerdown','pointermove','focusin'].forEach(t=>$('pair').addEventListener(t,()=>held=Date.now()));
 setInterval(()=>{if(vote&&!document.hidden&&Date.now()-held>5000)showCase()},7000);
 $('say').onsubmit=async e=>{e.preventDefault();const t=$('line').value.trim();if(t.length<3)return;
- try{if(LIVE)await rpc('add_case',{p_device:device,p_body:t});posted=t;$('msg').textContent=LIVE?'Posted.':'Saved on this screen only. This is the demo.';showCase()}catch(x){$('msg').textContent=x.message}};
+ try{if(LIVE)await rpc('add_case',{p_device:device,p_body:t});posted=t;if(LIVE){try{localStorage.setItem('bc-line',t)}catch(e){}account()}$('msg').textContent=LIVE?'Posted.':'Saved on this screen only. This is the demo.';showCase()}catch(x){$('msg').textContent=x.message}};
 
 // Live data
 async function poll(){if(document.hidden)return;let d;try{d=await rpc('census_state',{p_hours:tf})}catch(e){$('feed').textContent=e.message;return}
@@ -384,6 +392,26 @@ async function poll(){if(document.hidden)return;let d;try{d=await rpc('census_st
  SW[0]=d.switched[0];SW[1]=d.switched[1];switched();STATS={day:d.day,raised:d.raised,ages:d.ages};list();battle();extras();glide(from)}
 if(LIVE){Y=No=U=0;C.forEach(k=>k.y=k.n=k.u=0);$('tag').textContent='One vote per browser. No sign-up.';$('mode').textContent='Live';$('reset').hidden=true;
  $('cn').textContent='';poll();setInterval(poll,5000)}
-render();showCase();intro();gatekeep();setInterval(tick,1600);document.fonts&&document.fonts.ready.then(draw);
+// Optional Google sign-in. No login token is kept after the vote is linked.
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+if(LIVE)posted=store.get('bc-line');
+function signIn(next){store.set('bc-next',next);location.href=SUPABASE_URL+'/auth/v1/authorize?provider=google&redirect_to='+encodeURIComponent(location.origin+location.pathname)}
+function account(){const who=store.get('bc-account');$('account').hidden=!LIVE||about.a==='u18'||!(vote||who);
+ $('signin').hidden=!!who;$('signout').hidden=$('forget').hidden=!who;$('acth').textContent=who?'Your vote':'Save your vote';
+ $('actinfo').textContent=who?'Signed in as '+who+'. Your answer: '+({y:'Yes',n:'No',u:'Not sure'}[vote]||'none yet')+'.'+(posted?' Your line: '+posted:'')
+  :'Optional. Sign in to see and change your answer on any device. Your Google email is then stored and linked to your answer. It is not shown on the site.'}
+async function cameBack(){const p=new URLSearchParams(location.hash.slice(1)),token=p.get('access_token'),err=p.get('error_description');
+ if(!token&&!err)return;history.replaceState(null,'',location.pathname);
+ if(err){$('account').hidden=false;$('feed').textContent='Sign-in failed: '+err;return}
+ try{if(store.get('bc-next')==='delete'){await rpc('delete_account',{},token);store.set('bc-account',null)}
+  else{const d=await rpc('link_account',{p_device:device},token);
+   const me=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+   store.set('bc-account',me.email||'your Google account');store.set('bc-device',d.device);store.set(KEY,d.choice);store.set('bc-line',d.line);
+   if(d.choice){store.set(KEY+'-about',JSON.stringify({a:d.age||undefined,r:d.raised||undefined}));store.set('bc-where',d.country)}}
+  location.reload()}catch(e){$('feed').textContent=e.message;document.body.classList.remove('intro');$('intro').hidden=true}}
+$('signin').onclick=()=>signIn('link');
+$('forget').onclick=()=>{$('actmsg').textContent='Sign in once more to confirm.';signIn('delete')};
+$('signout').onclick=()=>{['bc-account','bc-device','bc-line',KEY,KEY+'-about'].forEach(k=>store.set(k,null));location.reload()};
+acctReady=true;render();showCase();intro();gatekeep();cameBack();setInterval(tick,1600);document.fonts&&document.fonts.ready.then(draw);
 </script>
 </body></html>
