@@ -382,7 +382,7 @@ async function poll(){if(document.hidden)return;let d;try{d=await rpc('census_st
  else if(!(Y+No+U))$('feed').textContent='No votes yet. Yours draws the first candle.';
  first=false;if(vote){const t=Y+No+U||1;$('sy').textContent=f(Y);$('su').textContent=f(U);$('sn').textContent=f(No);$('by').style.width=Y/t*100+'%';$('bu').style.width=U/t*100+'%';$('bn').style.width=No/t*100+'%'}
  SW[0]=d.switched[0];SW[1]=d.switched[1];switched();STATS={day:d.day,raised:d.raised,ages:d.ages};list();battle();extras();glide(from)}
-if(LIVE){Y=No=U=0;C.forEach(k=>k.y=k.n=k.u=0);$('tag').textContent='One vote per person. No sign-up.';$('mode').textContent='Live';$('reset').hidden=true;
+if(LIVE){Y=No=U=0;C.forEach(k=>k.y=k.n=k.u=0);$('tag').textContent='One vote per browser. No sign-up.';$('mode').textContent='Live';$('reset').hidden=true;
  $('cn').textContent='';poll();setInterval(poll,5000)}
 render();showCase();intro();gatekeep();setInterval(tick,1600);document.fonts&&document.fonts.ready.then(draw);
 </script>
