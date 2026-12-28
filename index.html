@@ -202,7 +202,7 @@ function draw(){
  const d=series(),end=d[d.length-1];if(shown!==null){end.c=shown;end.h=Math.max(end.h,shown);end.l=Math.min(end.l,shown)}
  const cv=$('c'),W=cv.clientWidth,H=cv.clientHeight,r=devicePixelRatio||1;cv.width=W*r;cv.height=H*r;
  const x=cv.getContext('2d');x.scale(r,r);const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
- let lo=Math.min(...d.map(k=>k.l)),hi=Math.max(...d.map(k=>k.h));const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
+ let lo=Math.min(...d.map(k=>k.l)),hi=Math.max(...d.map(k=>k.h));if(hi-lo<4){const m=(hi+lo)/2;lo=m-2;hi=m+2}const pad=(hi-lo)*.08;lo-=pad;hi+=pad;
  const R=54,w=(W-R)/d.length,Yp=v=>(hi-v)/(hi-lo)*(H-20)+10;
  x.font='11px system-ui';x.textBaseline='middle';
  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Yp(v);x.strokeStyle=css('--line');x.beginPath();x.moveTo(0,y);x.lineTo(W-R,y);x.stroke();x.fillStyle=css('--mute');x.fillText(sg(Math.round(v)),W-R+6,y)}
