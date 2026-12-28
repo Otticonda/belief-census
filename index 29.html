@@ -1,0 +1,389 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}</style>
+<title>The belief census</title>
+<meta name="claude:search" content="Demo of a census where people answer whether they believe in God. Votes move a candlestick chart: green for believers, red for non-believers, with 1H, 1D and 1W views. All figures shown are invented sample data.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Space+Grotesk:wght@400;500;700&display=swap">
+<style>
+/* layout: the question first, then the market, then the tally */
+:root{--bg:#f3f4f8;--panel:#fff;--fg:#151829;--mute:#5d6278;--line:#dcdfe8;--yes:#0b8a5f;--no:#cf3346;--unsure:#8a8fa5;--on:#fff;
+--disp:'Fraunces',Georgia,serif;--body:'Space Grotesk',system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1020;--panel:#151a2e;--fg:#eef0f8;--mute:#9aa0b9;--line:#272d47;--yes:#2fd39a;--no:#ff6072;--unsure:#777e9c;--on:#0d1020;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1020;--panel:#151a2e;--fg:#eef0f8;--mute:#9aa0b9;--line:#272d47;--yes:#2fd39a;--no:#ff6072;--unsure:#777e9c;--on:#0d1020;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:720px;margin:0 auto;padding-block:20px 40px;display:flex;flex-direction:column;gap:20px}
+.tag{justify-self:start;align-self:flex-start;border:1px solid var(--line);border-radius:99px;padding:3px 12px;font-size:12px;color:var(--mute)}
+h1{font:700 clamp(38px,11vw,68px)/1.02 var(--disp);margin:0;letter-spacing:-.02em;text-wrap:balance}
+.votes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{font:700 18px var(--body);cursor:pointer;border-radius:14px;border:2px solid transparent;padding:16px;color:var(--on)}
+button:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+.y{background:var(--yes)}.n{background:var(--no)}
+.u{grid-column:1/-1;background:none;border-color:var(--line);color:var(--mute);padding:10px;font-size:15px}
+button:disabled{cursor:default;opacity:.3}button.picked{opacity:1;border-color:var(--fg)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.price{font:700 30px var(--body);font-variant-numeric:tabular-nums;line-height:1.1}
+.small{font-size:12px;color:var(--mute)}
+.tf{display:flex;gap:4px}
+.tf button{font-size:13px;padding:5px 12px;border-radius:8px;background:none;color:var(--mute);border:1px solid var(--line)}
+.tf button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+canvas{display:block;width:100%;height:300px;margin-top:10px}
+.bar{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--line);margin:8px 0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;font-variant-numeric:tabular-nums}
+.stats b{display:block;font-size:19px}
+.link{background:none;border:0;padding:0;color:var(--mute);font:400 13px var(--body);text-decoration:underline}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--yes);margin-right:6px;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.25;transform:scale(1.6)}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+@keyframes pop{40%{transform:scale(1.12)}}
+main>*{animation:rise .6s ease-out backwards}
+main>*:nth-child(2){animation-delay:.08s}main>*:nth-child(3){animation-delay:.16s}main>*:nth-child(4){animation-delay:.24s}main>*:nth-child(5){animation-delay:.32s}
+.pop{animation:pop .4s}
+.votes button{transition:transform .15s,opacity .3s}.votes button:not(:disabled):hover{transform:translateY(-3px)}.votes button:active{transform:scale(.95)}
+.price{display:inline-block}
+.bar i{transition:width .8s cubic-bezier(.2,.8,.2,1)}
+#feed{min-height:22px;font-size:13px;color:var(--mute);animation:none}
+#feed span{display:inline-block;animation:rise .35s}
+.spark{position:fixed;z-index:20;pointer-events:none;width:9px;height:9px;border-radius:50%}
+select,input{font:15px var(--body);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;min-width:0}
+h2{font:700 24px var(--disp);margin:0 0 2px}
+.ctl{display:grid;grid-template-columns:1fr auto;gap:8px;margin:10px 0}.ctl select{width:auto}
+#list{max-height:420px;overflow-y:auto;margin:0;padding:0;list-style:none}
+#list li{padding:9px 6px 9px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+#list .row{display:flex;justify-content:space-between;gap:8px}
+#list .bar{height:6px;margin:5px 0 0}#list .bar i{display:block}
+#list li.hit{animation:hit .9s}
+@keyframes hit{30%{background:color-mix(in srgb,var(--fg) 12%,transparent)}}
+@media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+.case{display:block;width:100%;text-align:left;background:none;color:var(--fg);font:500 18px/1.35 var(--disp);border-width:2px;margin-top:10px}
+.case.cy{border-color:var(--yes)}.case.cn{border-color:var(--no)}
+textarea{font:15px var(--body);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;min-height:70px}
+.send{background:var(--fg);color:var(--bg);font-size:14px;padding:10px 16px}
+.case{animation:rise .35s}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.side{margin-top:10px;font-variant-numeric:tabular-nums}.side .bar{margin:4px 0}.side .bar i{display:block}
+#map{height:auto;aspect-ratio:2/1;touch-action:manipulation}
+.opts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.opts button{font-size:14px;padding:8px 14px;background:none;color:var(--fg);border:1px solid var(--line);border-radius:99px}.opts button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+#today{font:500 20px var(--disp)}.age{margin-top:8px;font-variant-numeric:tabular-nums}.age .bar{height:8px;margin:3px 0;background:var(--line)}.age .bar i{display:block}
+#intro{position:fixed;inset:0;z-index:15;background:var(--bg);overflow-y:auto;display:flex;padding:calc(env(safe-area-inset-top,0px) + 24px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(16px,env(safe-area-inset-left,0px))}
+#intro.out{animation:lift .6s cubic-bezier(.7,0,.3,1) forwards}
+@keyframes lift{to{transform:translateY(-100%)}}
+@keyframes slide{from{opacity:0;transform:translateX(40px)}}
+.step{margin:auto;width:100%;max-width:460px;display:flex;flex-direction:column;gap:12px}
+.step>*{animation:slide .45s ease-out backwards}.step>*:nth-child(2){animation-delay:.08s}.step>*:nth-child(n+3){animation-delay:.16s}
+.step h2{font-size:clamp(32px,9vw,48px);line-height:1.08}
+.dotsrow{display:flex;gap:6px}.dotsrow i{height:6px;flex:1;border-radius:9px;background:var(--line);transition:background .4s}.dotsrow i.on{background:var(--fg)}
+.pickb{background:var(--panel);color:var(--fg);border:1px solid var(--line)}
+body.intro{overflow:hidden}body.intro main{visibility:hidden}
+#bot{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom,0px);z-index:25;display:flex;justify-content:center}
+</style>
+</head><body>
+<div id="intro" role="dialog" aria-modal="true" aria-label="Three questions before you enter" hidden><div class="step" id="step"></div></div>
+<div id="bot"></div>
+<main>
+  <span class="tag" id="tag">Demo. All numbers and lines are made up</span>
+  <h1>Do you believe in God?</h1>
+  <label class="small">Where are you voting from?<select id="where"><option value="">Choose a country (optional)</option></select></label>
+  <div id="gate"><div class="small">How old are you? Pick this before you vote.</div>
+    <div class="opts"><button type="button" data-a="u18">Under 18</button><button type="button" data-a="18-24">18–24</button><button type="button" data-a="25-34">25–34</button><button type="button" data-a="35-49">35–49</button><button type="button" data-a="50+">50+</button></div>
+    <div class="small" id="gmsg" role="status"></div></div>
+  <div class="votes">
+    <button class="y" data-v="y">Yes</button>
+    <button class="n" data-v="n">No</button>
+    <button class="u" data-v="u">Not sure</button>
+  </div>
+  <div id="feed" aria-hidden="true"></div>
+  <div class="panel"><div id="today"></div><div class="small" id="yday"></div></div>
+  <section class="panel">
+    <div class="small"><span class="live"></span><span id="mode">Simulated live demo</span></div>
+    <div class="head">
+      <div><div class="small">Believers minus non-believers</div><div class="price" id="price"></div><div class="small" id="chg"></div></div>
+      <div class="tf" role="group" aria-label="Candle size">
+        <button data-tf="1" aria-pressed="true">1H</button><button data-tf="24" aria-pressed="false">1D</button><button data-tf="168" aria-pressed="false">1W</button>
+      </div>
+    </div>
+    <canvas id="c" role="img" aria-label="Candlestick chart of believers minus non-believers, sample data"></canvas>
+    <div class="small">Green: the period closed with more Yes than No. Red: more No than Yes.</div>
+  </section>
+  <section class="panel" id="tally">
+    <div id="locked" class="small">Answer the question to see the count.</div>
+    <div id="open" hidden>
+      <div class="bar"><i id="by" style="background:var(--yes)"></i><i id="bu" style="background:var(--unsure)"></i><i id="bn" style="background:var(--no)"></i></div>
+      <div class="stats"><div><b id="sy" style="color:var(--yes)"></b>Yes</div><div><b id="su" style="color:var(--unsure)"></b>Not sure</div><div><b id="sn" style="color:var(--no)"></b>No</div></div>
+      <p class="small" id="switched" style="margin:12px 0 8px"></p>
+      <button type="button" class="send" id="change">Changed my mind</button>
+      <div class="small" id="swnote"></div>
+    </div>
+  </section>
+  <section class="panel" id="thecase" hidden>
+    <h2>The Case</h2>
+    <div class="small">Two sides, one line each. Tap the one that makes you think.</div>
+    <div id="pair" aria-live="polite"></div>
+    <form id="say" style="margin-top:14px">
+      <label class="small" for="line">Your one line (140 characters)</label>
+      <textarea id="line" maxlength="140" required></textarea>
+      <button class="send">Post my line</button>
+    </form>
+    <div class="small" id="msg" role="status"></div>
+    <div id="top"></div>
+  </section>
+  <div id="mine" hidden><button class="link" id="reset">Reset demo vote</button></div>
+  <section class="panel" id="about" hidden>
+    <h2>About you</h2>
+    <div class="small">Optional. Shown only as totals.</div>
+    <div id="qr"><p style="margin:12px 0 0">Were you raised with the answer you gave?</p>
+      <div class="opts"><button type="button" data-r="same">Yes, raised this way</button><button type="button" data-r="changed">No, I got here myself</button></div></div>
+    <div class="small" id="raised"></div>
+    <p style="margin:14px 0 0">Ages of voters</p>
+    <div id="ages"></div>
+  </section>
+  <section class="panel">
+    <h2>World map</h2>
+    <canvas id="map" role="img" aria-label="World map with a dot for each country"></canvas>
+    <div class="small" id="pinfo" aria-live="polite"></div>
+  </section>
+  <section class="panel" id="battle" hidden>
+    <h2>Country battle</h2>
+    <div class="two"><select id="ca" aria-label="First country"></select><select id="cb" aria-label="Second country"></select></div>
+    <div id="fight"></div>
+  </section>
+  <section class="panel">
+    <h2>Every country</h2>
+    <div class="small" id="cn"></div>
+    <div class="ctl"><input id="q" type="search" placeholder="Search a country" aria-label="Search a country">
+      <select id="sort" aria-label="Sort countries"><option value="t">Most votes</option><option value="y">Most Yes</option><option value="n">Most No</option><option value="a">A to Z</option></select></div>
+    <ul id="list"></ul>
+  </section>
+  <div class="small">This counts people who visit and answer. It is not a measure of the world. No names are collected. The live site stores your answers, your country if you pick it, and a scrambled network address. Cloudflare may run a check to block bots.</div>
+</main>
+<script>
+// To go live, paste your Supabase project URL and anon (publishable) key here.
+const SUPABASE_URL='';
+const SUPABASE_KEY='';
+const LIVE=!!(SUPABASE_URL&&SUPABASE_KEY);
+// Bot check: paste your Cloudflare Turnstile SITE key here. The secret key goes in Supabase, never here.
+const TURNSTILE_SITE_KEY='';
+let botPass='',botId=null;
+if(LIVE&&TURNSTILE_SITE_KEY){
+ window.botReady=()=>{botId=turnstile.render('#bot',{sitekey:TURNSTILE_SITE_KEY,appearance:'interaction-only',callback:t=>botPass=t,'expired-callback':()=>botPass='','error-callback':()=>{botPass=''}})};
+ const s=document.createElement('script');s.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=botReady';s.async=true;document.head.append(s)}
+let voting=false;
+async function takePass(){if(!TURNSTILE_SITE_KEY)return null;
+ for(let i=0;i<60&&!botPass;i++)await new Promise(r=>setTimeout(r,250));
+ const t=botPass;botPass='';return t||null}
+let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+const N=24*7*26,hours=[];let p=0,Y=0,No=0;
+for(let i=0;i<N;i++){const o=p;const wave=Math.sin(i/310)*.06+.035;const vol=4+Math.floor(rnd()*14);
+ let y=0,h=o,l=o;for(let k=0;k<vol;k++){if(rnd()<.5+wave){p++;Y++}else{p--;No++}h=Math.max(h,p);l=Math.min(l,p)}
+ hours.push({o,h,l,c:p})}
+let U=Math.round((Y+No)*.08),base=p;
+const codes='AF AL DZ AD AO AG AR AM AU AT AZ BS BH BD BB BY BE BZ BJ BT BO BA BW BR BN BG BF BI CV KH CM CA CF TD CL CN CO KM CG CD CR CI HR CU CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FJ FI FR GA GM GE DE GH GR GD GT GN GW GY HT HN HU IS IN ID IR IQ IE IL IT JM JP JO KZ KE KI KW KG LA LV LB LS LR LY LI LT LU MG MW MY MV ML MT MH MR MU MX FM MD MC MN ME MA MZ MM NA NR NP NL NZ NI NE NG KP MK NO OM PK PW PA PG PY PE PH PL PT QA RO RU RW KN LC VC WS SM ST SA SN RS SC SL SG SK SI SB SO ZA KR SS ES LK SD SR SE CH SY TJ TZ TH TL TG TO TT TN TR TM TV UG UA AE GB US UY UZ VU VE VN YE ZM ZW VA PS TW XK'.split(' ');
+let names;try{names=new Intl.DisplayNames(['en'],{type:'region'})}catch(e){}
+const C=codes.map(c=>({c,name:names?names.of(c):c,flag:String.fromCodePoint(...[...c].map(a=>127397+a.charCodeAt(0))),w:rnd()**2+.05,r:.25+rnd()*.6}));
+const wt=C.reduce((a,k)=>a+k.w,0);
+C.forEach(k=>{const t=(Y+No)*k.w/wt;k.y=Math.round(t*k.r);k.n=Math.round(t-k.y);k.u=Math.round(t*.08)});
+C[0].y+=Y-C.reduce((a,k)=>a+k.y,0);C[0].n+=No-C.reduce((a,k)=>a+k.n,0);C[0].u+=U-C.reduce((a,k)=>a+k.u,0);
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const KEY=LIVE?'bc-live-vote':'bc-vote';
+let tf=1,vote=null,where='',grow=1,shown=null;
+try{const v=localStorage.getItem(KEY);if(['y','n','u'].includes(v))vote=v}catch(e){}
+const $=id=>document.getElementById(id),f=n=>n.toLocaleString('en-US'),sg=n=>(n>0?'+':n<0?'−':'')+f(Math.abs(n));
+try{const w=localStorage.getItem('bc-where');if(codes.includes(w))where=w}catch(e){}
+const me=k=>!LIVE&&vote===k?1:0;
+const delta=()=>me('y')-me('n');
+let device,liveSeries=Array.from({length:48},()=>({o:0,c:0,h:0,l:0})),first=true;
+try{device=localStorage.getItem('bc-device')}catch(e){}
+if(!device){device='10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));try{localStorage.setItem('bc-device',device)}catch(e){}}
+async function rpc(fn,args){const r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});
+ const t=await r.text(),j=t?JSON.parse(t):null;if(!r.ok)throw new Error(j&&j.message||'Could not reach the census. Try again.');return j}
+function series(){if(LIVE)return liveSeries.map(k=>({...k}));const out=[];for(let i=N;i>0&&out.length<48;i-=tf){const g=hours.slice(Math.max(0,i-tf),i);
+ out.unshift({o:g[0].o,c:g[g.length-1].c,h:Math.max(...g.map(x=>x.h)),l:Math.min(...g.map(x=>x.l))})}
+ const last={...out[out.length-1]};last.c+=delta();last.h=Math.max(last.h,last.c);last.l=Math.min(last.l,last.c);out[out.length-1]=last;return out}
+function draw(){
+ const d=series(),end=d[d.length-1];if(shown!==null){end.c=shown;end.h=Math.max(end.h,shown);end.l=Math.min(end.l,shown)}
+ const cv=$('c'),W=cv.clientWidth,H=cv.clientHeight,r=devicePixelRatio||1;cv.width=W*r;cv.height=H*r;
+ const x=cv.getContext('2d');x.scale(r,r);const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+ let lo=Math.min(...d.map(k=>k.l)),hi=Math.max(...d.map(k=>k.h));const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
+ const R=54,w=(W-R)/d.length,Yp=v=>(hi-v)/(hi-lo)*(H-20)+10;
+ x.font='11px system-ui';x.textBaseline='middle';
+ for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Yp(v);x.strokeStyle=css('--line');x.beginPath();x.moveTo(0,y);x.lineTo(W-R,y);x.stroke();x.fillStyle=css('--mute');x.fillText(sg(Math.round(v)),W-R+6,y)}
+ d.forEach((k,i)=>{const g=Math.max(0,Math.min(1,grow*1.6-i/d.length*.6));if(!g)return;k={o:k.o,c:k.o+(k.c-k.o)*g,h:k.o+(k.h-k.o)*g,l:k.o+(k.l-k.o)*g};const col=css(k.c>=k.o?'--yes':'--no'),m=i*w+w/2;x.strokeStyle=x.fillStyle=col;x.beginPath();x.moveTo(m,Yp(k.h));x.lineTo(m,Yp(k.l));x.stroke();
+  x.fillRect(i*w+w*.18,Math.min(Yp(k.o),Yp(k.c)),w*.64,Math.max(1.5,Math.abs(Yp(k.o)-Yp(k.c))))});
+ const last=d[d.length-1];
+ if(delta()){x.fillStyle=css('--fg');x.textAlign='right';x.fillText('you '+sg(delta()),W-R-2,Math.max(10,Yp(last.h)-10));x.textAlign='left'}
+ const price=LIVE?last.c:base+delta(),ch=last.c-last.o;
+ $('price').textContent=sg(price);$('price').style.color=css(price>=0?'--yes':'--no');
+ $('chg').textContent=sg(ch)+' in the latest '+({1:'hour',24:'day',168:'week'})[tf];
+}
+function render(){
+ document.querySelectorAll('[data-v]').forEach(b=>{b.disabled=about.a==='u18'||!!vote&&(!switching||b.dataset.v===vote);b.classList.toggle('picked',b.dataset.v===vote)});
+ $('locked').hidden=!!vote;$('open').hidden=!vote;$('mine').hidden=!vote;
+ if(vote){const y=Y+me('y'),n=No+me('n'),u=U+me('u'),t=y+n+u||1;
+  $('sy').textContent=f(y);$('sn').textContent=f(n);$('su').textContent=f(u);
+  feedTotal=t;switched();$('by').style.width=y/t*100+'%';$('bu').style.width=u/t*100+'%';$('bn').style.width=n/t*100+'%';
+  }
+ $('battle').hidden=!vote;
+ $('change').textContent=switching?'Keep my answer':'Changed my mind';
+ $('swnote').textContent=switching?'Tap your new answer above.':(LIVE?'You can switch once every 30 days.':'On the live site, once every 30 days.');
+ list();battle();extras();draw()}
+let feedTotal=0;
+const mine=(k,key)=>k[key]+(where===k.c?me(key):0);
+function row(k){const y=mine(k,'y'),n=mine(k,'n'),u=mine(k,'u'),t=y+n+u||1,pc=v=>Math.round(v/t*100);
+ return '<div class="row"><span>'+k.flag+' '+k.name+(where===k.c?' (you)':'')+'</span><span class="small">'+f(y+n+u)+'</span></div>'+(vote?'<div class="bar"><i style="background:var(--yes);width:'+y/t*100+'%"></i><i style="background:var(--unsure);width:'+u/t*100+'%"></i><i style="background:var(--no);width:'+n/t*100+'%"></i></div><div class="small">Yes '+pc(y)+'% · No '+pc(n)+'%</div>':'')}
+function list(){const q=$('q').value.trim().toLowerCase(),m=$('sort').value,tot=k=>k.y+k.n+k.u;
+ const a=C.filter(k=>k.name.toLowerCase().includes(q)).sort((x,z)=>m==='a'?x.name.localeCompare(z.name):m==='t'?tot(z)-tot(x):z[m]/(tot(z)||1)-x[m]/(tot(x)||1));
+ $('list').innerHTML=a.length?a.map(k=>'<li id="k'+k.c+'">'+row(k)+'</li>').join(''):'<li>No country by that name.</li>';
+ $('cn').textContent=C.length+' countries and territories'+(LIVE?'.':', sample data.')+(vote?'':' Answer to see how each one leans.')}
+[...C].sort((a,b)=>a.name.localeCompare(b.name)).forEach(k=>$('where').add(new Option(k.flag+' '+k.name,k.c)));
+$('where').value=where;
+$('where').onchange=e=>{where=e.target.value;try{localStorage.setItem('bc-where',where)}catch(e){}render()};
+$('q').oninput=list;$('sort').onchange=list;
+function bump(el){el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop')}
+function glide(from){if(still){shown=null;draw();return}const to=series().at(-1).c,t0=performance.now();
+ (function step(t){const q=Math.min(1,(t-t0)/450);shown=q<1?from+(to-from)*q:null;draw();if(q<1)requestAnimationFrame(step)})(t0)}
+function intro(){if(still){grow=1;draw();return}const t0=performance.now();(function step(t){grow=Math.min(1,(t-t0)/800);draw();if(grow<1)requestAnimationFrame(step)})(t0)}
+function tick(){if(document.hidden||LIVE)return;
+ if(Math.random()<.08){SW[Math.random()<.5?0:1]++;switched()}setTimeout(battle);setTimeout(extras);
+ const k=C[Math.floor(Math.random()*C.length)],yes=Math.random()<k.r,from=series().at(-1).c,step=1+Math.floor(Math.random()*6),d=yes?step:-step,last=hours[N-1];
+ last.c+=d;last.h=Math.max(last.h,last.c);last.l=Math.min(last.l,last.c);base+=d;
+ if(yes){Y+=step;k.y+=step}else{No+=step;k.n+=step}
+ $('feed').innerHTML='<span>'+k.flag+' '+k.name+' <b style="color:var(--'+(yes?'yes':'no')+')">+'+step+' '+(yes?'Yes':'No')+'</b> (demo)</span>';
+ glide(from);bump($('price'));ping(k.c);
+ const li=$('k'+k.c);if(li){li.innerHTML=row(k);li.classList.remove('hit');void li.offsetWidth;li.classList.add('hit')}
+ if(vote){const y=Y+me('y'),n=No+me('n'),u=U+me('u'),t=y+n+u||1;$('sy').textContent=f(y);$('sn').textContent=f(n);$('by').style.width=y/t*100+'%';$('bu').style.width=u/t*100+'%';$('bn').style.width=n/t*100+'%'}}
+function burst(b,v){if(still)return;const r=b.getBoundingClientRect();
+ for(let i=0;i<26;i++){const d=document.createElement('i');d.className='spark';d.style.background='var(--'+({y:'yes',n:'no',u:'unsure'})[v]+')';d.style.left=r.left+r.width/2+'px';d.style.top=r.top+r.height/2+'px';document.body.append(d);
+  const a=Math.random()*6.28,q=50+Math.random()*110;d.animate([{transform:'none',opacity:1},{transform:'translate('+Math.cos(a)*q+'px,'+Math.sin(a)*q+'px) scale(.2)',opacity:0}],{duration:700,easing:'cubic-bezier(.1,.7,.3,1)'}).onfinish=()=>d.remove()}}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=async()=>{const v=b.dataset.v;
+ if(!vote&&!about.a){$('gmsg').textContent='Pick your age first.';bump($('gate'));return}
+ if(about.a==='u18'||voting)return;
+ if(LIVE){voting=true;try{await rpc('cast_vote',{p_device:device,p_choice:v,p_country:where||null,p_token:await takePass()})}catch(e){$('feed').textContent=e.message;return}finally{voting=false;if(botId!==null)turnstile.reset(botId)}}
+ if(vote&&vote!==v){if(!LIVE&&vote==='y'&&v==='n')SW[0]++;if(!LIVE&&vote==='n'&&v==='y')SW[1]++;posted=null;$('msg').textContent=''}
+ if(vote&&vote!==v)delete about.r;
+ switching=false;vote=v;burst(b,v);try{localStorage.setItem(KEY,v)}catch(e){}
+ if(LIVE&&about.a){try{await rpc('set_about',{p_device:device,p_raised:null,p_age:about.a})}catch(e){$('feed').textContent=e.message}}
+ render();showCase();if(LIVE)poll()});
+document.querySelectorAll('[data-tf]').forEach(b=>b.onclick=()=>{tf=+b.dataset.tf;shown=null;if(LIVE)poll().then(intro);else setTimeout(intro);document.querySelectorAll('[data-tf]').forEach(o=>o.setAttribute('aria-pressed',o===b));draw()});
+const SW=LIVE?[0,0]:[214,187];let switching=false;
+function switched(){$('switched').textContent='Changed sides: '+f(SW[0])+' went Yes to No, '+f(SW[1])+' went No to Yes.'}
+function battle(){const box=$('fight');box.replaceChildren();if(!vote)return;
+ const r=['ca','cb'].map(id=>{const k=C.find(c=>c.c===$(id).value),y=mine(k,'y'),n=mine(k,'n'),u=mine(k,'u'),t=y+n+u;return {k,y,n,u,t,p:t?y/t:0}});
+ r.forEach(x=>{const d=document.createElement('div');d.className='side';
+  d.innerHTML='<b></b><div class="bar"><i style="background:var(--yes)"></i><i style="background:var(--unsure)"></i><i style="background:var(--no)"></i></div><div class="small"></div>';
+  d.querySelector('b').textContent=x.k.flag+' '+x.k.name;
+  d.querySelectorAll('i').forEach((i,n)=>i.style.width=(x.t?[x.y,x.u,x.n][n]/x.t*100:0)+'%');
+  d.querySelector('.small').textContent=x.t?'Yes '+Math.round(x.p*100)+'% · No '+Math.round(x.n/x.t*100)+'% · '+f(x.t)+' votes':'No votes yet';box.append(d)});
+ const [a,b]=r,v=document.createElement('p');v.textContent=!a.t||!b.t?'Waiting for votes from both.':a.p===b.p?'Dead even.':'Bigger share of Yes: '+(a.p>b.p?a:b).k.name+(LIVE?'':' (demo)');box.append(v)}
+const POS={};'AF34,66 AL41,20 DZ28,3 AD42,2 AO-12,18 AG17,-62 AR-35,-65 AM40,45 AU-25,134 AT47,14 AZ40,48 BS25,-77 BH26,51 BD24,90 BB13,-60 BY54,28 BE51,4 BZ17,-89 BJ9,2 BT28,90 BO-17,-65 BA44,18 BW-22,24 BR-10,-53 BN5,115 BG43,25 BF12,-2 BI-3,30 CV16,-24 KH13,105 CM6,12 CA57,-105 CF7,21 TD15,19 CL-33,-71 CN35,104 CO4,-73 KM-12,44 CG-1,15 CD-3,24 CR10,-84 CI8,-6 HR45,16 CU22,-79 CY35,33 CZ50,15 DK56,10 DJ12,43 DM15,-61 DO19,-70 EC-2,-78 EG27,30 SV14,-89 GQ2,10 ER15,39 EE59,26 SZ-27,31 ET9,40 FJ-18,178 FI63,26 FR47,2 GA-1,12 GM13,-16 GE42,44 DE51,10 GH8,-1 GR39,22 GD12,-62 GT16,-90 GN11,-11 GW12,-15 GY5,-59 HT19,-72 HN15,-87 HU47,19 IS65,-18 IN22,79 ID-2,118 IR32,54 IQ33,44 IE53,-8 IL31,35 IT43,12 JM18,-77 JP36,138 JO31,37 KZ48,67 KE0,38 KI1,173 KW29,48 KG41,75 LA18,104 LV57,25 LB34,36 LS-30,28 LR6,-10 LY27,17 LI47,10 LT55,24 LU50,6 MG-20,47 MW-13,34 MY4,102 MV3,73 ML17,-4 MT36,14 MH7,171 MR20,-11 MU-20,58 MX23,-102 FM7,158 MD47,29 MC44,7 MN47,105 ME43,19 MA32,-6 MZ-18,35 MM21,96 NA-22,17 NR-1,167 NP28,84 NL52,5 NZ-42,173 NI13,-85 NE17,9 NG9,8 KP40,127 MK42,22 NO61,9 OM21,56 PK30,69 PW7,134 PA9,-80 PG-6,145 PY-23,-58 PE-10,-75 PH13,122 PL52,19 PT39,-8 QA25,51 RO46,25 RU61,90 RW-2,30 KN17,-63 LC14,-61 VC13,-61 WS-14,-172 SM44,12 ST0,7 SA24,45 SN14,-14 RS44,21 SC-5,56 SL9,-12 SG1,104 SK49,20 SI46,15 SB-9,160 SO5,46 ZA-29,25 KR36,128 SS7,30 ES40,-4 LK8,81 SD15,30 SR4,-56 SE62,15 CH47,8 SY35,38 TJ39,71 TZ-6,35 TH15,101 TL-9,126 TG8,1 TO-21,-175 TT11,-61 TN34,9 TR39,35 TM39,59 TV-8,178 UG1,32 UA49,32 AE24,54 GB54,-2 US39,-98 UY-33,-56 UZ41,64 VU-16,167 VE7,-66 VN16,107 YE15,48 ZM-14,28 ZW-19,30 VA42,12 PS32,35 TW24,121 XK43,21'.split(' ').forEach(s=>POS[s.slice(0,2)]=s.slice(2).split(',').map(Number));
+const LAND=['-168,66 -156,71 -125,70 -95,72 -80,73 -62,60 -55,52 -66,45 -75,36 -81,25 -90,30 -97,26 -95,18 -87,21 -83,10 -78,8 -90,14 -105,20 -117,32 -124,40 -124,48 -135,58 -150,60','-50,60 -44,60 -20,70 -20,81 -45,83 -68,78 -55,68','-78,8 -62,11 -50,0 -35,-6 -40,-22 -55,-35 -65,-42 -68,-55 -75,-50 -71,-30 -70,-18 -81,-5','-17,15 -10,30 -6,36 10,37 33,31 43,12 51,12 40,-3 40,-15 33,-28 20,-35 12,-18 9,4 -8,4','-10,36 -9,43 -2,44 -5,48 4,52 8,57 5,61 15,69 28,71 45,68 70,73 105,77 140,72 180,69 180,65 162,60 156,51 142,59 135,55 141,48 130,42 122,39 122,31 108,21 109,12 104,9 100,13 104,1 98,8 94,17 89,22 80,8 72,20 67,25 57,25 48,30 56,25 52,17 43,13 35,28 36,36 27,37 23,37 19,40 13,45 18,40 12,38 8,44 -2,37','-5,50 1,51 -2,57 -6,58 -5,54 -10,52','114,-22 122,-18 130,-12 137,-12 142,-11 153,-25 150,-37 140,-38 131,-32 115,-35','95,5 106,-6 98,-1','109,1 117,7 119,1 116,-4 110,-3','131,-1 150,-6 147,-10 138,-8','130,31 136,34 141,36 142,45 137,37','44,-25 50,-15 49,-12 44,-17','167,-46 178,-38 173,-35 172,-44'].map(s=>s.split(' ').map(p=>p.split(',').map(Number)));
+const inside=(x,y,p)=>p.reduce((c,[ax,ay],i)=>{const [bx,by]=p[(i+p.length-1)%p.length];return (ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax?!c:c},false);
+const dots=[];for(let la=78;la>=-56;la-=3.2)for(let lo=-178;lo<180;lo+=3.2)if(LAND.some(p=>inside(lo,la,p)))dots.push([lo,la]);
+const rings=[];let chosen='NG';
+const PX=(lo,W)=>(lo+180)/360*W,PY=(la,H)=>(84-la)/144*H;
+function ping(code){rings.push({code,t:performance.now()})}
+function drawMap(now){const cv=$('map'),W=cv.clientWidth,H=cv.clientHeight,r=devicePixelRatio||1;if(cv.width!==Math.round(W*r)){cv.width=W*r;cv.height=H*r}
+ const x=cv.getContext('2d');x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,W,H);const s=getComputedStyle(document.documentElement),css=n=>s.getPropertyValue(n).trim();
+ x.fillStyle=css('--line');dots.forEach(([lo,la])=>{x.beginPath();x.arc(PX(lo,W),PY(la,H),W/300,0,7);x.fill()});
+ const max=Math.max(1,...C.map(k=>k.y+k.n+k.u));
+ const col=k=>{if(!vote)return css('--unsure');const y=mine(k,'y'),n=mine(k,'n');return css(y>n?'--yes':n>y?'--no':'--unsure')};
+ C.forEach(k=>{const p=POS[k.c],t=mine(k,'y')+mine(k,'n')+mine(k,'u');x.globalAlpha=t?.9:.3;x.fillStyle=col(k);x.beginPath();x.arc(PX(p[1],W),PY(p[0],H),W/260+Math.sqrt(t/max)*W/90,0,7);x.fill()});
+ for(let i=rings.length;i--;){const g=rings[i],q=(now-g.t)/1200;if(q>=1||still){rings.splice(i,1);continue}
+  const k=C.find(c=>c.c===g.code),p=POS[g.code];x.globalAlpha=1-q;x.strokeStyle=col(k);x.lineWidth=2;x.beginPath();x.arc(PX(p[1],W),PY(p[0],H),4+q*22,0,7);x.stroke()}
+ x.globalAlpha=1;const p=POS[chosen];x.strokeStyle=css('--fg');x.lineWidth=1.5;x.beginPath();x.arc(PX(p[1],W),PY(p[0],H),7,0,7);x.stroke();
+ const k=C.find(c=>c.c===chosen),y=mine(k,'y'),n=mine(k,'n'),t=y+n+mine(k,'u');
+ const msg=k.flag+' '+k.name+': '+(!t?'no votes yet':vote?'Yes '+Math.round(y/t*100)+'% · No '+Math.round(n/t*100)+'% · '+f(t)+' votes':f(t)+' votes. Answer to see the lean.')+(LIVE?'':' (demo)')+'. Tap a dot for another.';
+ if($('pinfo').textContent!==msg)$('pinfo').textContent=msg}
+$('map').onclick=e=>{const b=$('map').getBoundingClientRect(),mx=e.clientX-b.left,my=e.clientY-b.top;
+ chosen=C.map(k=>[k.c,Math.hypot(PX(POS[k.c][1],b.width)-mx,PY(POS[k.c][0],b.height)-my)]).sort((a,z)=>a[1]-z[1])[0][0]};
+(function frame(t){drawMap(t);setTimeout(()=>requestAnimationFrame(frame),rings.length?33:250)})(performance.now());
+// Daily close, how people got here, and age
+let about={},STATS={day:[0,0],raised:{y:[610,240],n:[190,420]},ages:{'18-24':[520,540],'25-34':[810,700],'35-49':[600,430],'50+':[390,210]}};
+if(LIVE)STATS={day:[0,0],raised:{},ages:{}};
+try{about=JSON.parse(localStorage.getItem(KEY+'-about'))||{}}catch(e){}
+function extras(){
+ if(!LIVE){const hr=new Date().getUTCHours()+1,at=i=>hours[N-1-i].c;STATS.day=[base+delta()-at(hr),at(hr)-at(hr+24)]}
+ const [t,y]=STATS.day,word=v=>v>0?'up '+f(v):v<0?'down '+f(-v):'flat';
+ $('today').textContent='Today: believers '+word(t)+(LIVE?'':' (demo)');$('today').style.color='var(--'+(t>0?'yes':t<0?'no':'fg')+')';
+ $('yday').textContent='Yesterday closed '+word(y)+'. The day resets at midnight UTC.';
+ $('gate').hidden=!!vote;$('gmsg').textContent=about.a==='u18'?'Voting is for 18 and over. You can still look around.':'';
+ document.querySelectorAll('[data-a]').forEach(b=>b.setAttribute('aria-pressed',about.a===b.dataset.a));
+ $('about').hidden=!vote;if(!vote)return;
+ $('qr').hidden=vote==='u';
+ document.querySelectorAll('[data-r]').forEach(b=>b.setAttribute('aria-pressed',about.r===b.dataset.r));
+ $('raised').textContent=['y','n'].map(s=>{const [a,b]=STATS.raised[s]||[0,0],n=a+b,who=s==='y'?'Believers':'Non-believers';
+  return n<10?who+': not enough answers yet.':who+': '+Math.round(a/n*100)+'% raised this way'+(LIVE?'.':' (demo).')}).join(' ');
+ const box=$('ages');box.replaceChildren();['18-24','25-34','35-49','50+'].forEach(g=>{const [a,b]=STATS.ages[g]||[0,0],n=a+b,d=document.createElement('div');d.className='age';
+  d.innerHTML='<div class="small"></div><div class="bar"><i style="background:var(--yes)"></i><i style="background:var(--no)"></i></div>';
+  d.firstChild.textContent=g+': '+(n<10?'not enough answers yet':'Yes '+Math.round(a/n*100)+'%, No '+(100-Math.round(a/n*100))+'%'+(LIVE?'':' (demo)'));
+  const i=d.querySelectorAll('i');i[0].style.width=(n<10?0:a/n*100)+'%';i[1].style.width=(n<10?0:b/n*100)+'%';box.append(d)})}
+async function tell(key,val){if(LIVE){try{await rpc('set_about',{p_device:device,p_raised:key==='r'?val:null,p_age:key==='a'?val:null})}catch(e){$('feed').textContent=e.message;return}}
+ about[key]=val;try{localStorage.setItem(KEY+'-about',JSON.stringify(about))}catch(e){}extras();if(LIVE)poll()}
+document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>tell('r',b.dataset.r));
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{about.a=b.dataset.a;try{localStorage.setItem(KEY+'-about',JSON.stringify(about))}catch(e){}render()});
+// Three questions, then the site opens
+function el(tag,text,cls){const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
+function step(n,title,...nodes){const d=el('div','','dotsrow');for(let i=1;i<=3;i++)d.append(el('i','',i<=n?'on':''));
+ $('step').replaceChildren(d,el('div',n+' of 3','small'),el('h2',title),...nodes);$('intro').scrollTop=0}
+function choice(label,cls,fn){const b=el('button',label,cls);b.type='button';b.onclick=fn;return b}
+function openSite(){const o=$('intro');document.body.classList.remove('intro');
+ document.querySelectorAll('main>*').forEach(e=>{e.style.animationName='none';void e.offsetWidth;e.style.animationName=''});
+ scrollTo(0,0);shown=null;intro();if(still){o.hidden=true;return}o.classList.add('out');setTimeout(()=>{o.hidden=true;o.classList.remove('out')},600)}
+function askAge(){step(1,'How old are you?',...[['u18','Under 18'],['18-24','18–24'],['25-34','25–34'],['35-49','35–49'],['50+','50+']].map(([v,l])=>choice(l,'pickb',()=>{document.querySelector('.opts [data-a="'+v+'"]').click();v==='u18'?openSite():askCountry()})))}
+function askCountry(){const s=$('where').cloneNode(true);s.removeAttribute('id');s.setAttribute('aria-label','Your country');s.options[0].text='Choose your country';s.value=where;
+ const go=v=>{$('where').value=v;$('where').onchange({target:$('where')});askBelief()};s.onchange=()=>{if(s.value)go(s.value)};
+ const next=where?[choice('Continue','send',()=>go(s.value))]:[];
+ step(2,'Where are you from?',s,...next,choice('Prefer not to say','link',()=>go('')))}
+function askBelief(){const msg=el('div','','small');msg.setAttribute('role','status');
+ step(3,'Do you believe in God?',...[['y','Yes'],['n','No'],['u','Not sure']].map(([v,l])=>choice(l,v==='u'?'pickb':v,async()=>{
+  await document.querySelector('.votes [data-v="'+v+'"]').onclick();if(vote)openSite();else msg.textContent=$('feed').textContent||'That did not go through. Try again.'})),msg)}
+function gatekeep(){if(vote||about.a==='u18')return;document.body.classList.add('intro');$('intro').hidden=false;askAge()}
+['ca','cb'].forEach((id,n)=>{[...C].sort((a,b)=>a.name.localeCompare(b.name)).forEach(k=>$(id).add(new Option(k.flag+' '+k.name,k.c)));$(id).value=['NG','JP'][n];$(id).onchange=battle});
+$('change').onclick=()=>{switching=!switching;render()};
+$('reset').onclick=()=>{switching=false;posted=null;vote=null;about={};try{localStorage.removeItem(KEY)}catch(e){}render();showCase();gatekeep()};
+addEventListener('resize',draw);matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+// The Case
+const O=['','Honestly, ','For me, ','After much thought, ','Put simply, ','Where I stand: ','Call it what you like, but ','I keep coming back to this: ','Looking at my own life, ','When it is quiet, I think ','From where I sit, ','If you ask me, ','Speaking only for myself, ','Plainly, ','Over the years I have found that ','At the end of a long day, I think ','Without trying to win anyone over, ','My short answer: ','Deep down, ','Here is my case: '];
+const P={y:{a:['Something cannot come from nothing','The order in nature looks meant','Love feels like more than chemistry','I have felt help arrive when I had nothing left','Right and wrong seem bigger than opinion','The fact that anything exists needs a reason','My prayers have changed me','Beauty keeps pointing past itself','Consciousness is too strange to be an accident','The universe follows laws, and laws suggest a lawgiver','So many people across history have sensed God','Faith has carried my family through hard years','Life looks like a gift to me','Hope makes the most sense if God is there','I see purpose where others see chance','The longing for meaning must point somewhere','Forgiveness changed someone I thought would never change','A newborn child leaves me with no other word than miracle','Science tells me how, and I still want to know why','My conscience speaks even when nobody is watching','God has been patient with me','The night sky makes me feel known, not just small','Suffering is real, and faith is how people have stood up in it','I have seen people become kinder through belief','Doubt visits me, yet I still find God there','Gratitude feels like it needs someone to thank','Music moves me in ways matter alone does not explain','I have watched faith pull a friend back to life','The universe had a beginning, and beginnings need a cause','My mind can grasp the cosmos, which surprises me','People give their lives for others, and that feels holy','I was raised to believe and later chose it for myself','Peace came when I stopped running from God','The fine balance of nature is hard to shrug off','Truth feels like something we find, not invent','Worship brings out the best in people I know','The dignity of every person needs a deeper root','I prayed for strength and found it','Scripture reads me as much as I read it','Death does not feel like the whole story','Justice must be more than what the powerful decide','Small mercies keep arriving at the right time','My questions grew and my faith grew with them','The mathematics under nature looks like thought','Community in faith has held me when I fell','I cannot look at the ocean and think it is all accident','Humility tells me there is more than what I can measure','Free will makes little sense if we are only atoms','The poor I know trust God with good reason','Stillness has taught me that I am not alone'],
+ b:['That is enough for me.','I cannot explain it away.','Chance does not satisfy me.','I have tested it in hard times.','You may see it differently, and that is fine.','It still holds when I question it.','No argument has moved me from it.','I did not expect to think this.','It gives my life its shape.','I would rather trust than pretend I know it all.','The question keeps leading me back.','It is the best answer I have found.','I have lived long enough to mean it.','My heart and my head agree here.','That is where my search ended.','It asks something of me, and I accept.','I see it in ordinary days.','Silence has not changed my mind.','It is why I keep going.','I hold it with open hands.','I stand on that.','It rings true to me.','I have thought about it for a long time.','Life has taught me so.','I cannot shake it.','It is personal, and it is real to me.','I did not borrow this from anyone.','The older I get, the clearer it seems.','It gives me courage.','I have heard the objections.','My experience points that way.','It helps me forgive.','I have room for questions and still hold it.','Nothing else fits as well.','It is where I find rest.','I say it without judging you.','It changes how I treat people.','That is my honest reading.','I keep choosing it.','It has stayed with me.','I find it hard to argue with.','It makes me grateful.','I would say it again tomorrow.','Some things I only learned by living.','It keeps me humble.','I am glad to talk it through.','It is enough to build on.','That is what I see.','I have not found a better explanation.','It steadies me.']},
+ n:{a:['I have not seen evidence that convinces me','So much suffering is hard to square with a loving God','Which religion you hold mostly depends on where you were born','Nature explains more every year without needing a creator','I can be good without being watched','Unanswered prayers look the same as chance','A god who wants to be known could be clearer','Not knowing how it all began does not mean God did it','People have worshipped thousands of gods that others now dismiss','I find meaning in the people around me','Feelings of presence can come from the mind','Morality grows from empathy and living together','The universe looks indifferent to what we want','Holy books read to me like the work of their times','Claims this large need strong proof','I wanted to believe and could not','Children who suffer did nothing to earn it','Order can arise from simple rules','Wonder does not require a maker','I would rather say I do not know than fill the gap','Medicine and effort are what I have seen heal','The faiths contradict each other on the biggest points','One short life makes kindness more urgent','Design arguments leave the designer unexplained','I looked honestly and came away unconvinced','Good and bad people are found in every faith and outside it','The brain explains much of what was once called the soul','I left my religion after reading it closely','Natural disasters take no notice of who prayed','Believing something does not make it so','I see people doing the good once credited to heaven','The gaps that God used to fill keep shrinking','My conscience got clearer when I started owning my choices','Religions change with history, as human things do','A loving parent would not stay hidden from a child','Evolution gives a strong account of how we got here','Coincidences happen often when billions of people are hoping','I can feel awe at the ocean without a creator','Fear of death explains a lot about belief','Eternal punishment for honest doubt seems unjust to me','Questions should be allowed even about sacred things','If God caused everything, I still ask what caused God','Personal experiences point to very different gods','Charity from my neighbours is help I can see','This life is the only one I am sure of','Being honest means admitting the limits of what we know','Miracle stories grow thinner when people check them','Much of the universe is empty and hostile to life','I did not choose to stop believing, the reasons just ran out','People can build meaning with their own hands'],
+ b:['That is enough for me.','I cannot pretend otherwise.','Comfort alone does not make it true.','I have weighed it in hard times.','You may see it differently, and that is fine.','It still holds when I question it.','No argument has moved me from it.','I did not expect to think this.','Life is still full without it.','I would rather live with an open question.','The evidence keeps leading me back.','It is the most honest answer I have.','I have lived long enough to mean it.','My heart and my head agree here.','That is where my search ended.','It asks me to take care of this world.','I see it in ordinary days.','I am at peace with that.','Show me otherwise and I will listen.','I hold it with open hands.','I stand on that.','It rings true to me.','I have thought about it for a long time.','Life has taught me so.','I cannot shake it.','It is personal, and it is real to me.','I did not borrow this from anyone.','The older I get, the clearer it seems.','It takes some courage to say.','I have heard the objections.','My experience points that way.','It helps me be fair to others.','I have room for questions and still hold it.','Nothing else fits as well.','It is where I find rest.','I say it without judging you.','It changes how I treat people.','That is my honest reading.','I keep checking it.','It has stayed with me.','I find it hard to argue with.','It makes me value today.','I would say it again tomorrow.','Some things I only learned by living.','It keeps me humble.','I am glad to talk it through.','It is enough to build on.','That is what I see.','I have not found a better explanation.','It steadies me.']}};
+const seen=new Set();
+function starter(s){const pick=n=>Math.floor(Math.random()*n);let o,a,b,key;do{o=pick(O.length);a=pick(P[s].a.length);b=pick(P[s].b.length);key=s+o+'.'+a+'.'+b}while(seen.has(key));seen.add(key);
+ let t=P[s].a[a];const p=O[o];if(p&&!p.endsWith(': ')&&!/^(I |God)/.test(t))t=t[0].toLowerCase()+t.slice(1);
+ return {id:key,side:s,starter:true,body:p+t+'. '+P[s].b[b]}}
+let posted=null;
+const withStarters=d=>({pair:['y','n'].map(s=>d.pair.find(c=>c.side===s)||starter(s)),top:d.top});
+function line(c){const b=document.createElement('button');b.type='button';b.className='case c'+c.side;b.textContent=(c.side==='y'?'Yes: ':'No: ')+c.body;const w=document.createElement('span');w.className='small';w.style.display='block';w.textContent=c.starter?'Starter line, not from a visitor':'From a visitor';b.append(w);return b}
+async function showCase(){$('thecase').hidden=!vote;if(!vote)return;
+ $('say').hidden=vote==='u'||!!posted;
+ let d;try{d=withStarters(LIVE?await rpc('get_cases',{p_device:device}):{pair:[],top:[]})}catch(e){$('msg').textContent=e.message;return}
+ const box=$('pair');box.replaceChildren();
+ d.pair.forEach(c=>{const b=line(c);b.onclick=async()=>{burst(b,c.side);
+   if(LIVE&&!c.starter){const o=d.pair.find(x=>x!==c);try{await rpc('mark_case',{p_device:device,p_id:c.id,p_kind:'pick',p_other:o&&!o.starter?o.id:null})}catch(e){$('msg').textContent=e.message}}
+   setTimeout(showCase,450)};box.append(b);
+  if(!c.starter){const r=document.createElement('button');r.className='link';r.textContent='Report this line';r.onclick=async()=>{try{await rpc('mark_case',{p_device:device,p_id:c.id,p_kind:'report'});$('msg').textContent='Reported.';showCase()}catch(e){$('msg').textContent=e.message}};box.append(r)}});
+ const top=$('top');top.replaceChildren();
+ d.top.forEach(c=>{const p=document.createElement('p');p.textContent=(c.side==='y'?'Yes: ':'No: ')+c.body+' ('+c.picks+' taps)';top.append(p)});
+ if(d.top.length){const t=document.createElement('p');t.className='small';t.textContent='Leading lines';top.prepend(t)}
+ if(posted){const p=document.createElement('p');p.textContent='Your line: '+posted;top.append(p)}}
+// New pair every 7 seconds, except while someone is pointing at or tabbing through the lines
+let held=0;['pointerdown','pointermove','focusin'].forEach(t=>$('pair').addEventListener(t,()=>held=Date.now()));
+setInterval(()=>{if(vote&&!document.hidden&&Date.now()-held>5000)showCase()},7000);
+$('say').onsubmit=async e=>{e.preventDefault();const t=$('line').value.trim();if(t.length<3)return;
+ try{if(LIVE)await rpc('add_case',{p_device:device,p_body:t});posted=t;$('msg').textContent=LIVE?'Posted.':'Saved on this screen only. This is the demo.';showCase()}catch(x){$('msg').textContent=x.message}};
+
+// Live data
+async function poll(){if(document.hidden)return;let d;try{d=await rpc('census_state',{p_hours:tf})}catch(e){$('feed').textContent=e.message;return}
+ const from=liveSeries.at(-1).c;liveSeries=d.candles;let news='';Y=No=U=0;
+ for(const [c,a] of Object.entries(d.countries)){Y+=a[0];No+=a[1];U+=a[2]}
+ C.forEach(k=>{const a=d.countries[k.c]||[0,0,0],dy=a[0]-k.y,dn=a[1]-k.n;if(!first&&(dy>0||dn>0))ping(k.c);if(!first&&(dy>0||dn>0))news=k.flag+' '+k.name+' +'+(dy>0?dy+' Yes':dn+' No');[k.y,k.n,k.u]=a});
+ if(news){const s=document.createElement('span');s.textContent=news;$('feed').replaceChildren(s);bump($('price'))}
+ else if(!(Y+No+U))$('feed').textContent='No votes yet. Yours draws the first candle.';
+ first=false;if(vote){const t=Y+No+U||1;$('sy').textContent=f(Y);$('su').textContent=f(U);$('sn').textContent=f(No);$('by').style.width=Y/t*100+'%';$('bu').style.width=U/t*100+'%';$('bn').style.width=No/t*100+'%'}
+ SW[0]=d.switched[0];SW[1]=d.switched[1];switched();STATS={day:d.day,raised:d.raised,ages:d.ages};list();battle();extras();glide(from)}
+if(LIVE){Y=No=U=0;C.forEach(k=>k.y=k.n=k.u=0);$('tag').textContent='One vote per person. No sign-up.';$('mode').textContent='Live';$('reset').hidden=true;
+ $('cn').textContent='';poll();setInterval(poll,5000)}
+render();showCase();intro();gatekeep();setInterval(tick,1600);document.fonts&&document.fonts.ready.then(draw);
+</script>
+</body></html>
