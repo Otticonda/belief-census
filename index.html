@@ -76,12 +76,56 @@ textarea{font:15px var(--body);color:var(--fg);background:var(--panel);border:1p
 body.intro{overflow:hidden}body.intro main{visibility:hidden}
 #bot{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom,0px);z-index:25;display:flex;justify-content:center}
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* redesign: a trading screen. Question, countdown, two numbers, one line, two sides */
+:root{--bg:#fff;--panel:#f3f5f8;--fg:#0e1116;--mute:#69717f;--line:#e4e7ec;--yes:#138a43;--no:#d9363b;--unsure:#8b93a1;--on:#fff;--disp:'Inter',system-ui,sans-serif;--body:'Inter',system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1116;--panel:#1a1e25;--fg:#eef1f5;--mute:#8b93a1;--line:#252a33;--yes:#2ebd6b;--no:#ff5c61;--unsure:#59606e;--on:#fff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1116;--panel:#1a1e25;--fg:#eef1f5;--mute:#8b93a1;--line:#252a33;--yes:#2ebd6b;--no:#ff5c61;--unsure:#59606e;--on:#fff;color-scheme:dark}
+body{font:15px/1.5 var(--body)}
+main{max-width:720px;padding-block:0 48px;gap:18px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:14px;border-bottom:1px solid var(--line);font-weight:700;font-size:19px}
+.top span{display:flex;align-items:center;gap:8px}.top i{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,var(--yes) 50%,var(--no) 50%)}
+.top button{font-size:14px;padding:9px 16px;border-radius:8px;background:#2f62ff;color:#fff}
+.market{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.market h1{font:700 clamp(22px,6.4vw,32px)/1.2 var(--disp);letter-spacing:-.02em;flex:1;min-width:200px}
+.clock{display:flex;gap:12px;text-align:center;font-variant-numeric:tabular-nums;margin-left:auto}
+.clock b{display:block;font-size:24px;line-height:1.1;color:var(--no)}.clock small{font-size:10px;font-weight:600;color:var(--mute)}
+.tag{border:0;padding:0;font-weight:500;margin-bottom:-10px}
+.duo{display:flex;gap:18px;font-variant-numeric:tabular-nums}.duo>div+div{border-left:1px solid var(--line);padding-left:18px}
+.duo small{display:block;color:var(--mute);font-weight:500}.duo b{font-size:clamp(28px,8.5vw,38px);letter-spacing:-.02em;line-height:1.2}
+.duo #prev{color:var(--mute)}
+.panel{background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:18px 0 0}
+.panel.chart{border:0;padding:0}
+.chart .head{justify-content:flex-end}.chart .head>div:first-child{display:none}
+.chart canvas{height:300px;margin:0}
+.chart>.small:last-child{font-size:11px}
+.tf{order:2;width:100%;justify-content:flex-start}.tf button{border:0;font-weight:600;padding:6px 14px}.tf button[aria-pressed="true"]{background:var(--panel);color:var(--fg)}
+.chart{display:flex;flex-direction:column;gap:8px}.chart .head{order:3}
+.todaybox{display:none}
+h2{font:700 20px var(--disp);letter-spacing:-.01em}
+.votes{gap:12px}.votes button{border-radius:10px;font:700 18px var(--body);padding:19px;border:1px solid transparent}
+.votes .y{background:#0f8a3d}.votes .n{background:#c92f35}
+.votes .u{background:none;border-color:var(--line);color:var(--mute);padding:11px;font-size:14px}
+button:disabled{opacity:1}.votes button:disabled:not(.picked){background:var(--panel);color:var(--mute)}
+.votes button.picked{border-color:var(--fg)}
+select,input,textarea{background:var(--panel);border-color:transparent;border-radius:10px}
+.opts button{border-radius:8px;background:var(--panel);border-color:transparent}
+.send{border-radius:8px}
+.case{background:var(--panel);border:1px solid var(--line)!important;border-radius:12px;font:600 16px/1.4 var(--body);padding:14px}
+.case.cy{border-left:4px solid var(--yes)!important}.case.cn{border-left:4px solid var(--no)!important}
+.stats b{font-size:24px}.bar{height:8px}
+#intro .step h2{font:800 clamp(30px,8.5vw,44px)/1.12 var(--disp);letter-spacing:-.02em}
+#intro .step button{border-radius:10px}
+</style>
 </head><body>
 <div id="intro" role="dialog" aria-modal="true" aria-label="Three questions before you enter" hidden><div class="step" id="step"></div></div>
 <div id="bot"></div>
 <main>
+  <header class="top"><span><i></i>Belief census</span><button type="button" id="topsign" hidden>Sign in</button></header>
   <span class="tag" id="tag">Demo. All numbers and lines are made up</span>
-  <h1>Do you believe in God?</h1>
+  <div class="market"><h1>Do you believe in God?</h1><div class="clock" aria-label="Time left until today closes"><div><b id="ch">00</b><small>HRS</small></div><div><b id="cm">00</b><small>MINS</small></div><div><b id="cs">00</b><small>SECS</small></div></div></div>
+  <div class="duo"><div><small>Previous close</small><b id="prev">0</b></div><div><small>Now <span id="move"></span></small><b id="now">0</b></div></div>
   <label class="small">Where are you voting from?<select id="where"><option value="">Choose a country (optional)</option></select></label>
   <div id="gate"><div class="small">How old are you? Pick this before you vote.</div>
     <div class="opts"><button type="button" data-a="u18">Under 18</button><button type="button" data-a="18-24">18–24</button><button type="button" data-a="25-34">25–34</button><button type="button" data-a="35-49">35–49</button><button type="button" data-a="50+">50+</button></div>
@@ -92,8 +136,8 @@ body.intro{overflow:hidden}body.intro main{visibility:hidden}
     <button class="u" data-v="u">Not sure</button>
   </div>
   <div id="feed" aria-hidden="true"></div>
-  <div class="panel"><div id="today"></div><div class="small" id="yday"></div></div>
-  <section class="panel">
+  <div class="panel todaybox"><div id="today"></div><div class="small" id="yday"></div></div>
+  <section class="panel chart">
     <div class="small"><span class="live"></span><span id="mode">Simulated live demo</span></div>
     <div class="head">
       <div><div class="small">Believers minus non-believers</div><div class="price" id="price"></div><div class="small" id="chg"></div></div>
@@ -101,8 +145,8 @@ body.intro{overflow:hidden}body.intro main{visibility:hidden}
         <button data-tf="1" aria-pressed="true">1H</button><button data-tf="24" aria-pressed="false">1D</button><button data-tf="168" aria-pressed="false">1W</button>
       </div>
     </div>
-    <canvas id="c" role="img" aria-label="Candlestick chart of believers minus non-believers, sample data"></canvas>
-    <div class="small">Green: the period closed with more Yes than No. Red: more No than Yes.</div>
+    <canvas id="c" role="img" aria-label="Line chart of believers minus non-believers"></canvas>
+    <div class="small">Believers minus non-believers. Green if up over this window, red if down.</div>
   </section>
   <section class="panel" id="tally">
     <div id="locked" class="small">Answer the question to see the count.</div>
@@ -209,14 +253,19 @@ function draw(){
  const d=series(),end=d[d.length-1];if(shown!==null){end.c=shown;end.h=Math.max(end.h,shown);end.l=Math.min(end.l,shown)}
  const cv=$('c'),W=cv.clientWidth,H=cv.clientHeight,r=devicePixelRatio||1;cv.width=W*r;cv.height=H*r;
  const x=cv.getContext('2d');x.scale(r,r);const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
- let lo=Math.min(...d.map(k=>k.l)),hi=Math.max(...d.map(k=>k.h));if(hi-lo<4){const m=(hi+lo)/2;lo=m-2;hi=m+2}const pad=(hi-lo)*.08;lo-=pad;hi+=pad;
+ const v=[d[0].o,...d.map(k=>k.c)];let lo=Math.min(...v),hi=Math.max(...v);if(hi-lo<4){const m=(hi+lo)/2;lo=m-2;hi=m+2}const pad=(hi-lo)*.08;lo-=pad;hi+=pad;
  const R=54,w=(W-R)/d.length,Yp=v=>(hi-v)/(hi-lo)*(H-20)+10;
  x.font='11px system-ui';x.textBaseline='middle';
  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Yp(v);x.strokeStyle=css('--line');x.beginPath();x.moveTo(0,y);x.lineTo(W-R,y);x.stroke();x.fillStyle=css('--mute');x.fillText(sg(Math.round(v)),W-R+6,y)}
- d.forEach((k,i)=>{const g=Math.max(0,Math.min(1,grow*1.6-i/d.length*.6));if(!g)return;k={o:k.o,c:k.o+(k.c-k.o)*g,h:k.o+(k.h-k.o)*g,l:k.o+(k.l-k.o)*g};const col=css(k.c>=k.o?'--yes':'--no'),m=i*w+w/2;x.strokeStyle=x.fillStyle=col;x.beginPath();x.moveTo(m,Yp(k.h));x.lineTo(m,Yp(k.l));x.stroke();
-  x.fillRect(i*w+w*.18,Math.min(Yp(k.o),Yp(k.c)),w*.64,Math.max(1.5,Math.abs(Yp(k.o)-Yp(k.c))))});
+ const X=i=>i/d.length*(W-R-8)+2,up=v[d.length]>=v[0],col=css(up?'--yes':'--no');
+ x.save();x.beginPath();x.rect(0,0,(W-R)*grow,H);x.clip();
+ const path=()=>{x.beginPath();x.moveTo(X(0),Yp(v[0]));for(let i=1;i<=d.length;i++){const m=(X(i-1)+X(i))/2;x.bezierCurveTo(m,Yp(v[i-1]),m,Yp(v[i]),X(i),Yp(v[i]))}};
+ path();x.lineTo(X(d.length),H);x.lineTo(X(0),H);x.fillStyle=col;x.globalAlpha=.08;x.fill();x.globalAlpha=1;
+ path();x.strokeStyle=col;x.lineWidth=2.5;x.lineJoin='round';x.stroke();
+ x.beginPath();x.arc(X(d.length),Yp(v[d.length]),4.5,0,7);x.fillStyle=col;x.fill();x.restore();
+ x.setLineDash([6,6]);x.strokeStyle=col;x.globalAlpha=.5;x.lineWidth=1;x.beginPath();x.moveTo(0,Yp(v[d.length]));x.lineTo(W-R,Yp(v[d.length]));x.stroke();x.setLineDash([]);x.globalAlpha=1;
  const last=d[d.length-1];
- if(delta()){x.fillStyle=css('--fg');x.textAlign='right';x.fillText('you '+sg(delta()),W-R-2,Math.max(10,Yp(last.h)-10));x.textAlign='left'}
+ if(delta()){x.fillStyle=css('--fg');x.textAlign='right';x.fillText('you '+sg(delta()),W-R-2,Math.max(10,Yp(last.c)-14));x.textAlign='left'}
  const price=LIVE?last.c:base+delta(),ch=last.c-last.o;
  $('price').textContent=sg(price);$('price').style.color=css(price>=0?'--yes':'--no');
  $('chg').textContent=sg(ch)+' in the latest '+({1:'hour',24:'day',168:'week'})[tf];
@@ -412,6 +461,18 @@ async function cameBack(){const p=new URLSearchParams(location.hash.slice(1)),to
 $('signin').onclick=()=>signIn('link');
 $('forget').onclick=()=>{$('actmsg').textContent='Sign in once more to confirm.';signIn('delete')};
 $('signout').onclick=()=>{['bc-account','bc-device','bc-line',KEY,KEY+'-about'].forEach(k=>store.set(k,null));location.reload()};
-acctReady=true;render();showCase();intro();gatekeep();cameBack();setInterval(tick,1600);document.fonts&&document.fonts.ready.then(draw);
+acctReady=true;render();showCase();intro();gatekeep();cameBack();
+// trading-screen header: countdown to the daily close, previous close, live price
+$('where').closest('label').before(document.querySelector('.chart'));
+function top_(){const now=new Date(),left=Math.max(0,Math.floor((Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()+1)-now)/1000)),two=n=>String(n).padStart(2,'0');
+ $('ch').textContent=two(Math.floor(left/3600));$('cm').textContent=two(Math.floor(left/60)%60);$('cs').textContent=two(left%60);
+ const price=LIVE?liveSeries.at(-1).c:base+delta(),today=STATS.day[0],col='var(--'+(price>0?'yes':price<0?'no':'fg')+')';
+ $('prev').textContent=sg(price-today);$('now').textContent=sg(price);$('now').style.color=col;
+ $('move').textContent=today?(today>0?'▲ ':'▼ ')+f(Math.abs(today))+' today':'';$('move').style.color='var(--'+(today>0?'yes':'no')+')';
+ const y=Y+me('y'),n=No+me('n'),t=y+n+U+me('u');
+ [['y','Yes',y],['n','No',n]].forEach(([k,l,c])=>{const s=vote&&t?l+' '+Math.round(c/t*100)+'%':l,b=document.querySelector('.votes [data-v="'+k+'"]');if(b.textContent!==s)b.textContent=s});
+ $('topsign').hidden=!LIVE||!!store.get('bc-account')||about.a==='u18'}
+$('topsign').onclick=()=>signIn('link');setInterval(top_,500);top_();
+setInterval(tick,1600);document.fonts&&document.fonts.ready.then(draw);
 </script>
 </body></html>
